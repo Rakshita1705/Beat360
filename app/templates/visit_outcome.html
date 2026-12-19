@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="mb-3">
+  <p class="small-label mb-1">{{ visit.outlet_code }} · {{ visit.town }}</p>
+  <h1 class="h3 mb-1">Visit outcome</h1>
+  <p class="text-secondary mb-0">{{ visit.outlet_name or "Name not provided" }} · checked in {{ visit.checked_in_at }}</p>
+</div>
+
+{% if visit.checked_out_at %}
+  <div class="alert alert-success">
+    Visit saved. Check-out: {{ visit.checked_out_at }} · duration: {{ "%.1f"|format(visit.duration_mins or 0) }} minutes.
+  </div>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card"><div class="card-header bg-white"><h2 class="h5 mb-0">Recorded outcome</h2></div>
+        <div class="card-body">
+          <dl class="row mb-0">
+            <dt class="col-sm-4">Owner feedback</dt><dd class="col-sm-8">{{ visit.owner_feedback or "Not recorded" }}</dd>
+            <dt class="col-sm-4">Sales barriers</dt><dd class="col-sm-8">{{ visit.sales_barriers or "Not recorded" }}</dd>
+            <dt class="col-sm-4">Agreed action</dt><dd class="col-sm-8">{{ visit.agreed_action or "Not recorded" }}</dd>
+            <dt class="col-sm-4">Collection amount</dt><dd class="col-sm-8">{% if visit.collection_amount is not none %}{{ "{:,.2f}".format(visit.collection_amount) }}{% else %}Unknown / not recorded{% endif %}</dd>
+            <dt class="col-sm-4">Proposed order</dt><dd class="col-sm-8">{{ visit.proposed_order or "Not recorded" }}</dd>
+            <dt class="col-sm-4">Outlet identification</dt><dd class="col-sm-8">{{ visit.identification_method }}</dd>
+            <dt class="col-sm-4">Location signal</dt><dd class="col-sm-8">{{ visit.verification_status }}{% if visit.distance_from_outlet_m is not none %} · {{ "%.0f"|format(visit.distance_from_outlet_m) }} m{% endif %}</dd>
+            <dt class="col-sm-4">Exception note</dt><dd class="col-sm-8">{{ visit.verification_exception_reason or "None recorded" }}</dd>
+          </dl>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card"><div class="card-header bg-white"><h2 class="h5 mb-0">Checklist</h2></div>
+        <ul class="list-group list-group-flush">
+        {% for item in checklist_responses %}
+          <li class="list-group-item d-flex justify-content-between gap-2"><span>{{ item.label }}</span><span class="badge text-bg-light">{{ response_labels.get(item.response, item.response) }}</span></li>
+        {% else %}<li class="list-group-item text-secondary">No checklist responses.</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+  {% if follow_ups %}
+    <div class="card mt-3"><div class="card-header bg-white"><h2 class="h5 mb-0">Created follow-up</h2></div>
+      <div class="card-body">{% for item in follow_ups %}<div><strong>{{ item.agreed_action }}</strong> · due {{ item.due_date }} · {{ item.status }}</div>{% endfor %}</div>
+    </div>
+  {% endif %}
+  <a class="btn btn-primary mt-3" href="/outlets/{{ visit.outlet_code }}?bdm_code={{ bdm_code }}">Back to outlet</a>
+{% else %}
+  <div class="alert alert-info">
+    Location status: <strong>{{ visit.verification_status }}</strong>
+    {% if visit.distance_from_outlet_m is not none %} · {{ "%.0f"|format(visit.distance_from_outlet_m) }} m from recorded outlet coordinates{% endif %}.
+    Outlet identification: <strong>{{ visit.identification_method }}</strong>.
+    These are separate signals and do not prove a conversation occurred.
+  </div>
+  <form class="card" action="/visits/{{ visit.visit_id }}/complete" method="post">
+    <div class="card-body">
+      <input type="hidden" name="bdm_code" value="{{ bdm_code }}">
+      <div class="alert alert-warning py-2">
+        <strong>Assumed checklist template.</strong> These prompts are an MVP starting point for {{ visit.outlet_type }}, not approved company policy.
+      </div>
+      {% for item in checklist %}
+        <div class="mb-3">
+          <label class="form-label" for="checklist-{{ item.key }}">{{ item.label }}</label>
+          <select class="form-select" id="checklist-{{ item.key }}" name="checklist_{{ item.key }}" required>
+            <option value="">Choose a response</option>
+            <option value="completed">Completed</option>
+            <option value="not_applicable">Not applicable</option>
+            <option value="not_discussed">Not discussed</option>
+          </select>
+        </div>
+      {% endfor %}
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label" for="owner-feedback">Owner feedback</label>
+          <textarea class="form-control" id="owner-feedback" name="owner_feedback" rows="2" maxlength="2000"></textarea></div>
+        <div class="col-md-6"><label class="form-label" for="sales-barriers">Sales barriers</label>
+          <textarea class="form-control" id="sales-barriers" name="sales_barriers" rows="2" maxlength="2000"></textarea></div>
+        <div class="col-md-6"><label class="form-label" for="agreed-action">Agreed follow-up action</label>
+          <textarea class="form-control" id="agreed-action" name="agreed_action" rows="2" maxlength="1000"></textarea></div>
+        <div class="col-md-6"><label class="form-label" for="follow-up-date">Follow-up due date (requires an agreed action)</label>
+          <input class="form-control" id="follow-up-date" name="follow_up_date" type="date"></div>
+        <div class="col-md-6"><label class="form-label" for="collection-amount">Collection amount recorded</label>
+          <input class="form-control" id="collection-amount" name="collection_amount" type="number" min="0" step="0.01">
+          <div class="form-text">Leave blank if unknown; no outstanding balance is assumed.</div></div>
+        <div class="col-md-6"><label class="form-label" for="proposed-order">Proposed order</label>
+          <textarea class="form-control" id="proposed-order" name="proposed_order" rows="2" maxlength="1000"></textarea></div>
+      </div>
+      <button class="btn btn-primary mt-4 mobile-full" type="submit">Save outcome and check out</button>
+    </div>
+  </form>
+{% endif %}
+{% endblock %}

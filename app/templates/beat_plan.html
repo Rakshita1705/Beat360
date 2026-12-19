@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+  <div>
+    <h1 class="h3 mb-1">Weekly beat plan</h1>
+    <p class="text-secondary mb-0">
+      Historical analysis uses billing through {{ latest_month or "no billing period" }}
+      and visit activity through {{ reference_date or "no visit date" }}.
+    </p>
+  </div>
+  <a class="btn btn-outline-primary mobile-full" href="/outlets?bdm_code={{ bdm_code }}">View all assigned outlets</a>
+</div>
+<div class="alert alert-info py-2">
+  Recommendations use simple billing and visit-history rules. A missing billing row means
+  “no record,” not zero sales. These are review suggestions, not a route or sales forecast.
+</div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Outlet</th><th>Town</th><th>6-month recorded value</th><th>Last recorded visit</th><th>Why recommended</th><th></th></tr></thead>
+      <tbody>
+      {% for outlet in recommendations %}
+        <tr>
+          <td><strong>{{ outlet.outlet_name or outlet.outlet_code }}</strong><div class="small-label">{{ outlet.outlet_code }} · {{ outlet.outlet_type }}</div></td>
+          <td>{{ outlet.town }}</td>
+          <td>{% if outlet.six_month_value is not none %}{{ "{:,.0f}".format(outlet.six_month_value) }}{% else %}No value records{% endif %}</td>
+          <td>{{ outlet.last_visit_date or "No recorded visit" }}</td>
+          <td><ul class="reason-list">{% for reason in outlet.reasons %}<li>{{ reason }}</li>{% endfor %}</ul></td>
+          <td><a class="btn btn-sm btn-primary" href="/outlets/{{ outlet.outlet_code }}?bdm_code={{ bdm_code }}">Open</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-center text-secondary py-4">No recommendations from the available data.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<p class="small-label mt-2">Showing at most 25 assigned outlets. Source data is historical; “weekly” is a planning view, not live activity.</p>
+{% endblock %}

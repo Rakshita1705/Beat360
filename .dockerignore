@@ -1,0 +1,17 @@
+.git
+.venv
+venv
+__pycache__
+.pytest_cache
+*.py[cod]
+.env
+.env.*
+*.secret
+*.secrets
+*.pem
+*.key
+secrets/
+data/*.sqlite
+data/*.sqlite-*
+data/*.sqlite3
+data/*.db

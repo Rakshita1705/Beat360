@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+  <div>
+    <p class="small-label mb-1">{{ outlet.outlet_code }} · {{ outlet.town }}</p>
+    <h1 class="h3 mb-1">{{ outlet.outlet_name or "Name not provided" }}</h1>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <span class="badge text-bg-secondary">{{ outlet.outlet_type }}</span>
+      {% if outlet.status %}<span class="badge text-bg-light">{{ outlet.status }}</span>{% else %}<span class="badge text-bg-light">Status unknown</span>{% endif %}
+    </div>
+  </div>
+  <a class="btn btn-primary mobile-full" href="/visits/new?bdm_code={{ bdm_code }}&outlet_code={{ outlet.outlet_code }}&identify=manual">Start visit</a>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6"><div class="card h-100"><div class="card-header bg-white"><h2 class="h5 mb-0">Outlet contact</h2></div>
+    <div class="card-body">
+      <dl class="row mb-0">
+        <dt class="col-5">Owner</dt><dd class="col-7">{{ outlet.owner_name or "Not available" }}</dd>
+        <dt class="col-5">Phone</dt><dd class="col-7">{% if outlet.phone %}<a href="tel:{{ outlet.phone }}">{{ outlet.phone }}</a>{% else %}Not available{% endif %}</dd>
+        <dt class="col-5">Town</dt><dd class="col-7">{{ outlet.town }}</dd>
+        <dt class="col-5">Last recorded visit</dt><dd class="col-7">{% if last_visit %}{{ last_visit.visit_at }}{% if "Historical" in last_visit.visit_type %} <span class="badge text-bg-warning">Historical · unverified</span>{% endif %}{% else %}None recorded{% endif %}</dd>
+      </dl>
+    </div>
+  </div></div>
+  <div class="col-md-6"><div class="card h-100"><div class="card-header bg-white"><h2 class="h5 mb-0">Outlet identification QR</h2></div>
+    <div class="card-body d-flex flex-wrap align-items-center gap-3">
+      <img src="/outlets/{{ outlet.outlet_code }}/qr.svg" alt="Static QR code for {{ outlet.outlet_code }}" width="150" height="150">
+      <div class="flex-grow-1">
+        <p class="mb-1">Scan with the phone camera to open the visit check-in for this outlet.</p>
+        <p class="small-label mb-0">Static QR codes can be copied. QR and GPS are separate signals and neither proves that a conversation occurred.</p>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<section class="card mb-3">
+  <div class="card-header bg-white"><h2 class="h5 mb-0">Billing history</h2></div>
+  <div class="card-body">
+    <p class="small-label">Latest available dataset month: {{ billing.latest_month or "No billing period" }}. Values are shown as supplied.</p>
+    <div class="row g-3 mb-3">
+      <div class="col-sm-4"><div class="border rounded p-3 h-100"><div class="small-label">Latest ({{ billing.latest_month or "—" }})</div>
+        <strong>{% if billing.latest_has_record and billing.latest_value is not none %}{{ "{:,.0f}".format(billing.latest_value) }}{% elif billing.latest_has_record %}Unknown amount{% else %}No record{% endif %}</strong></div></div>
+      <div class="col-sm-4"><div class="border rounded p-3 h-100"><div class="small-label">Previous ({{ billing.previous_month or "—" }})</div>
+        <strong>{% if billing.previous_has_record and billing.previous_value is not none %}{{ "{:,.0f}".format(billing.previous_value) }}{% elif billing.previous_has_record %}Unknown amount{% else %}No record{% endif %}</strong></div></div>
+      <div class="col-sm-4"><div class="border rounded p-3 h-100"><div class="small-label">Change</div>
+        <strong>{% if billing.percentage_change is not none %}{{ "%+.1f"|format(billing.percentage_change) }}%{% else %}Not available{% endif %}</strong>
+        {% if billing.percentage_note %}<div class="small-label">{{ billing.percentage_note }}</div>{% endif %}</div></div>
+    </div>
+    <div class="table-responsive"><table class="table table-sm mb-0">
+      <thead><tr><th>Dataset month</th><th>Recorded value</th></tr></thead>
+      <tbody>{% for entry in billing.month_history %}
+        <tr><td>{{ entry.month }}</td><td>{% if not entry.has_record %}<span class="text-secondary">No record</span>{% elif entry.value is none %}Unknown amount{% else %}{{ "{:,.0f}".format(entry.value) }}{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    <p class="small-label mt-2 mb-0">A missing monthly row means data is unavailable, not zero sales. Percentage change is not calculated when either month is missing or the previous value is zero.</p>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header bg-white"><h2 class="h5 mb-0">Recent visit history</h2></div>
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th>Date/time</th><th>Record</th><th>Detail</th><th>Location signal</th></tr></thead>
+    <tbody>{% for visit in recent_visits %}
+      <tr>
+        <td>{{ visit.visit_at }}</td>
+        <td>{% if "Historical" in visit.visit_type %}<span class="badge text-bg-warning">Historical · unverified</span>{% else %}<span class="badge text-bg-light">Field visit</span>{% endif %}</td>
+        <td>{{ visit.detail or visit.notes or "No note recorded" }}</td>
+        <td>{% if visit.distance_from_outlet_m is not none %}{{ "%.0f"|format(visit.distance_from_outlet_m) }} m{% else %}Unavailable{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4" class="text-center text-secondary py-3">No visit records for this outlet.</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <div class="card-footer small-label">Historical visit logs are unverified. A location signal does not verify that a conversation occurred.</div>
+</section>
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+  <div>
+    <p class="text-uppercase small-label mb-1">BDM workspace</p>
+    <h1 class="h3 mb-1">Welcome, {{ selected_bdm.name }}</h1>
+    <p class="text-secondary mb-0">{{ selected_bdm.territory }} territory · demo role selection</p>
+  </div>
+  <a class="btn btn-primary mobile-full" href="/beat-plan?bdm_code={{ bdm_code }}">Open weekly beat plan</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+    <div class="small-label">Assigned outlets</div><div class="display-6">{{ assigned_count }}</div>
+    <a href="/outlets?bdm_code={{ bdm_code }}">View all outlets</a>
+  </div></div></div>
+  <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+    <div class="small-label">Recommended visits</div><div class="display-6">{{ recommendations|length }}</div>
+    <a href="/beat-plan?bdm_code={{ bdm_code }}">Review recommendations</a>
+  </div></div></div>
+  <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+    <div class="small-label">Pending follow-ups</div><div class="display-6">{{ pending_count }}</div>
+    <a href="/follow-ups?bdm_code={{ bdm_code }}">Open follow-ups</a>
+  </div></div></div>
+  <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+    <div class="small-label">Plan based on source activity through</div>
+    <div class="h4 mt-2">{{ plan_reference_date or "No dated activity" }}</div>
+  </div></div></div>
+</div>
+
+<div class="row g-3">
+  <section class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h2 class="h5 mb-0">Recommended visits</h2>
+        <a href="/beat-plan?bdm_code={{ bdm_code }}">Full beat plan</a>
+      </div>
+      <div class="list-group list-group-flush">
+        {% for outlet in recommendations %}
+          <a class="list-group-item list-group-item-action" href="/outlets/{{ outlet.outlet_code }}?bdm_code={{ bdm_code }}">
+            <div class="d-flex flex-wrap justify-content-between gap-2">
+              <strong>{{ outlet.outlet_name or outlet.outlet_code }}</strong>
+              <span class="text-secondary">{{ outlet.town }}</span>
+            </div>
+            <ul class="reason-list small mt-2">
+              {% for reason in outlet.reasons %}<li>{{ reason }}</li>{% endfor %}
+            </ul>
+          </a>
+        {% else %}
+          <div class="p-3 text-secondary">No priority flags from the available source records.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  <section class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h2 class="h5 mb-0">Pending follow-ups</h2>
+        <a href="/follow-ups?bdm_code={{ bdm_code }}">All</a>
+      </div>
+      <div class="list-group list-group-flush">
+        {% for follow_up in pending_follow_ups %}
+          <div class="list-group-item">
+            <a href="/outlets/{{ follow_up.outlet_code }}?bdm_code={{ bdm_code }}"><strong>{{ follow_up.outlet_name or follow_up.outlet_code }}</strong></a>
+            <div>{{ follow_up.agreed_action }}</div>
+            <div class="small-label">Due {{ follow_up.due_date or "date not set" }}</div>
+          </div>
+        {% else %}
+          <div class="p-3 text-secondary">No pending follow-ups.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

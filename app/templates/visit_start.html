@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="mb-3">
+  <h1 class="h3 mb-1">Start a visit</h1>
+  <p class="text-secondary mb-0">Check-in time is recorded by the server.</p>
+</div>
+
+{% if outlet and bdm_code and submission_token %}
+  <div class="card mb-3"><div class="card-body">
+    <div class="small-label">Selected outlet · {{ outlet.outlet_code }}</div>
+    <h2 class="h4 mb-1">{{ outlet.outlet_name or "Name not provided" }}</h2>
+    <div>{{ outlet.outlet_type }} · {{ outlet.town }}</div>
+    <div class="mt-2">Outlet identification signal:
+      {% if identify == "qr_scan" %}<span class="badge text-bg-info">QR link opened</span>{% else %}<span class="badge text-bg-secondary">Manually selected/entered</span>{% endif %}
+    </div>
+    <p class="small-label mt-2 mb-0">Identification method is recorded separately from GPS and is not proof of a physical visit or conversation.</p>
+  </div></div>
+  <form class="card" action="/visits/check-in" method="post">
+    <div class="card-body">
+      <input type="hidden" name="bdm_code" value="{{ bdm_code }}">
+      <input type="hidden" name="outlet_code" value="{{ outlet.outlet_code }}">
+      <input type="hidden" name="submission_token" value="{{ submission_token }}">
+      <input type="hidden" name="identification_method" value="{{ identify }}">
+      <input type="hidden" name="latitude" id="gps-latitude">
+      <input type="hidden" name="longitude" id="gps-longitude">
+      <input type="hidden" name="location_accuracy_m" id="gps-accuracy">
+      <div class="alert alert-light border">
+        <strong>Location signal</strong>
+        <div id="gps-message" role="status">Requesting browser location permission…</div>
+        <div class="small-label">Within {{ proximity_threshold_meters|int }} metres is an MVP proximity check only; it is not proof of a visit or conversation.</div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="exception-reason">Manual exception reason (if location is unavailable or inaccurate)</label>
+        <input class="form-control" id="exception-reason" name="exception_reason" maxlength="500" placeholder="Optional; e.g. permission denied or GPS unavailable">
+        <div class="form-text">Location permission or missing outlet coordinates will not block check-in.</div>
+      </div>
+      <button class="btn btn-primary mobile-full" type="submit">Check in and open checklist</button>
+      <a class="btn btn-link" href="/outlets/{{ outlet.outlet_code }}?bdm_code={{ bdm_code }}">Cancel</a>
+    </div>
+  </form>
+  <script>
+    (function () {
+      const message = document.getElementById("gps-message");
+      const latitude = document.getElementById("gps-latitude");
+      const longitude = document.getElementById("gps-longitude");
+      const accuracy = document.getElementById("gps-accuracy");
+      if (!navigator.geolocation) {
+        message.textContent = "Location is not supported by this browser. You can still check in.";
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(function (position) {
+        latitude.value = position.coords.latitude;
+        longitude.value = position.coords.longitude;
+        accuracy.value = position.coords.accuracy;
+        message.textContent = "Location captured; server will compare it with the outlet coordinates.";
+      }, function () {
+        message.textContent = "Location permission or signal unavailable. You can still check in.";
+      }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+    }());
+  </script>
+{% elif choose_bdm %}
+  <div class="alert alert-info">This outlet was identified from its static QR link. Choose your demo BDM to continue; outlet assignment is checked on the server.</div>
+  <form class="card card-body" action="/visits/new" method="get">
+    <input type="hidden" name="outlet_code" value="{{ outlet.outlet_code }}">
+    <input type="hidden" name="identify" value="{{ identify }}">
+    <label class="form-label" for="visit-bdm">Select BDM</label>
+    <select class="form-select mb-3" id="visit-bdm" name="bdm_code" required>
+      <option value="">Choose a BDM</option>
+      {% for bdm in bdms %}<option value="{{ bdm.bdm_code }}">{{ bdm.name }} · {{ bdm.territory }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-primary" type="submit">Continue</button>
+  </form>
+{% else %}
+  <form class="card card-body" action="/visits/new" method="get">
+    {% if bdm_code %}<input type="hidden" name="bdm_code" value="{{ bdm_code }}">{% else %}
+      <label class="form-label" for="visit-bdm">Select BDM</label>
+      <select class="form-select mb-3" id="visit-bdm" name="bdm_code" required>
+        <option value="">Choose a BDM</option>
+        {% for bdm in bdms %}<option value="{{ bdm.bdm_code }}">{{ bdm.name }} · {{ bdm.territory }}</option>{% endfor %}
+      </select>
+    {% endif %}
+    <input type="hidden" name="identify" value="manual">
+    <label class="form-label" for="manual-outlet-code">Enter or choose an assigned outlet code</label>
+    <input class="form-control mb-3" id="manual-outlet-code" name="outlet_code" list="assigned-outlet-codes" autocomplete="off" required>
+    <datalist id="assigned-outlet-codes">
+      {% for outlet in assigned_outlets %}<option value="{{ outlet.outlet_code }}">{{ outlet.outlet_name }} · {{ outlet.town }}</option>{% endfor %}
+    </datalist>
+    <button class="btn btn-primary" type="submit">Continue to check-in</button>
+    {% if not assigned_outlets %}<div class="form-text mt-2">The server checks that the outlet belongs to the selected BDM.</div>{% endif %}
+  </form>
+{% endif %}
+{% endblock %}

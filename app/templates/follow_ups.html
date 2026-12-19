@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="mb-3"><h1 class="h3 mb-1">Follow-ups</h1><p class="text-secondary mb-0">Agreed actions assigned to {{ selected_bdm.name }}.</p></div>
+<section class="card mb-3">
+  <div class="card-header bg-white"><h2 class="h5 mb-0">Pending</h2></div>
+  <div class="list-group list-group-flush">
+    {% for item in pending_follow_ups %}
+      <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <a href="/outlets/{{ item.outlet_code }}?bdm_code={{ bdm_code }}"><strong>{{ item.outlet_name or item.outlet_code }}</strong></a>
+          <div>{{ item.agreed_action }}</div>
+          <div class="small-label">Due {{ item.due_date or "No due date" }} · {{ item.outlet_code }}</div>
+        </div>
+        <form action="/follow-ups/{{ item.follow_up_id }}/complete" method="post">
+          <input type="hidden" name="bdm_code" value="{{ bdm_code }}">
+          <button class="btn btn-sm btn-outline-primary" type="submit">Mark complete</button>
+        </form>
+      </div>
+    {% else %}<div class="p-3 text-secondary">No pending follow-ups.</div>{% endfor %}
+  </div>
+</section>
+<section class="card">
+  <div class="card-header bg-white"><h2 class="h5 mb-0">Completed</h2></div>
+  <div class="list-group list-group-flush">
+    {% for item in completed_follow_ups %}
+      <div class="list-group-item">
+        <a href="/outlets/{{ item.outlet_code }}?bdm_code={{ bdm_code }}"><strong>{{ item.outlet_name or item.outlet_code }}</strong></a>
+        <div>{{ item.agreed_action }}</div><div class="small-label">Due {{ item.due_date or "No due date" }}</div>
+      </div>
+    {% else %}<div class="p-3 text-secondary">No completed follow-ups yet.</div>{% endfor %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,12 @@
+services:
+  beat360:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      BEAT360_DATABASE_PATH: /data/beat360.sqlite
+    volumes:
+      - beat360_data:/data
+
+volumes:
+  beat360_data:

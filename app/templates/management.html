@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+  <div>
+    <h1 class="h3 mb-1">Management dashboard</h1>
+    <p class="text-secondary mb-0">
+      Historical reporting period: billing through {{ latest_month or "not available" }};
+      historical visit logs through {{ historical_period or "not available" }}.
+    </p>
+  </div>
+</div>
+
+<form class="card card-body mb-3" action="/management" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label" for="management-bdm">Filter by BDM</label>
+      <select class="form-select" id="management-bdm" name="bdm_code">
+        <option value="">All BDMs</option>
+        {% for bdm in bdms %}
+          <option value="{{ bdm.bdm_code }}" {% if bdm_code == bdm.bdm_code %}selected{% endif %}>{{ bdm.name }} · {{ bdm.territory }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-5">
+      <label class="form-label" for="management-territory">Filter by territory</label>
+      <select class="form-select" id="management-territory" name="territory">
+        <option value="">All territories</option>
+        {% for territory in territories %}
+          <option value="{{ territory }}" {% if territory_filter == territory %}selected{% endif %}>{{ territory }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-grid"><button class="btn btn-primary" type="submit">Apply filters</button></div>
+  </div>
+  <div class="small-label mt-2">Current outlet scope: {{ scoped_outlets }}{% if bdm_code %} outlet(s) assigned to selected BDM{% elif territory_filter %} outlet(s) in selected territory{% else %} outlets{% endif %}.</div>
+</form>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body">
+    <div class="small-label">Total outlets</div><div class="display-6">{{ total_outlets }}</div>
+  </div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body">
+    <div class="small-label">Total BDMs</div><div class="display-6">{{ total_bdms }}</div>
+  </div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="small-label">Outlets with billing record · {{ latest_month or "N/A" }}</div>
+    <div class="display-6">{{ latest_billed_outlets }}</div><div class="small-label">{{ latest_billing_rows }} billing row(s)</div>
+  </div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body">
+    <div class="small-label">No billing record · {{ latest_month or "N/A" }}</div><div class="display-6">{{ no_latest_billing }}</div>
+    <div class="small-label">No row is not interpreted as zero sales.</div>
+  </div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <section class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header bg-white"><h2 class="h5 mb-0">Six-month billing trend</h2></div>
+      <div class="card-body"><div style="height:280px"><canvas id="billing-chart" aria-label="Recorded monthly billing value trend"></canvas></div>
+        <p class="small-label mb-0">Sum of recorded values by month; missing months appear as gaps. Values are not assumed balances.</p>
+      </div>
+    </div>
+  </section>
+  <section class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header bg-white"><h2 class="h5 mb-0">Historical outlet visit coverage</h2></div>
+      <div class="card-body"><div style="height:280px"><canvas id="coverage-chart" aria-label="Outlet coverage from historical visit logs"></canvas></div>
+        <p class="small-label mb-0">Historical visit logs are unverified and do not establish that a conversation occurred.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<section class="card mb-3">
+  <div class="card-header bg-white d-flex flex-wrap justify-content-between gap-2">
+    <h2 class="h5 mb-0">Territory-wise outlet coverage</h2>
+    <span class="badge text-bg-warning">Historical visits · unverified</span>
+  </div>
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th>Territory</th><th>Assigned outlets</th><th>Outlets with historical visit</th><th>Coverage</th><th>Latest historical log</th></tr></thead>
+    <tbody>{% for item in territory_coverage %}
+      <tr>
+        <td>{{ item.territory }}</td><td>{{ item.outlet_count }}</td>
+        <td>{{ item.outlets_with_historical_visits }} <span class="small-label">(unverified)</span></td>
+        <td>{% if item.coverage_percent is not none %}{{ "%.1f"|format(item.coverage_percent) }}%{% else %}N/A{% endif %}</td>
+        <td>{{ item.latest_historical_visit or "None recorded" }}</td>
+      </tr>
+    {% else %}<tr><td colspan="5" class="text-center text-secondary py-3">No outlets match these filters.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="card mb-3">
+  <div class="card-header bg-white d-flex flex-wrap justify-content-between gap-2 align-items-center">
+    <h2 class="h5 mb-0">New field visits</h2>
+    <div class="small-label">{{ field_visit_count }} visit(s) · {{ known_collections }} recorded collection amount(s) · total recorded: {% if collection_total is not none %}{{ "{:,.2f}".format(collection_total) }}{% else %}none{% endif %}</div>
+  </div>
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th>Check-in</th><th>Outlet / BDM</th><th>Outlet identification signal</th><th>Location signal</th><th>Recorded collection</th><th>Proposed order</th></tr></thead>
+    <tbody>{% for visit in field_visits %}
+      <tr>
+        <td>{{ visit.checked_in_at }}{% if visit.checked_out_at %}<div class="small-label">Checked out {{ visit.checked_out_at }}</div>{% else %}<div class="small-label">In progress</div>{% endif %}</td>
+        <td><a href="/outlets/{{ visit.outlet_code }}?bdm_code={{ visit.bdm_code }}">{{ visit.outlet_name or visit.outlet_code }}</a><div class="small-label">{{ visit.bdm_name or visit.bdm_code }} · {{ visit.territory or "Unassigned" }}</div></td>
+        <td>{{ visit.identification_method or "Not recorded" }}<div class="small-label">Static QR can be copied.</div></td>
+        <td>
+          <span class="badge {% if visit.verification_status == 'within_threshold' %}text-bg-success{% elif visit.verification_status == 'outside_threshold' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ visit.verification_status or "Not recorded" }}</span>
+          {% if visit.distance_from_outlet_m is not none %}<div class="small-label">{{ "%.0f"|format(visit.distance_from_outlet_m) }} m</div>{% endif %}
+          {% if visit.verification_exception_reason %}<div class="small-label">{{ visit.verification_exception_reason }}</div>{% endif %}
+        </td>
+        <td>{% if visit.collection_amount is not none %}{{ "{:,.2f}".format(visit.collection_amount) }}{% else %}Not recorded{% endif %}</td>
+        <td>{{ visit.proposed_order or "Not recorded" }}</td>
+      </tr>
+    {% else %}<tr><td colspan="6" class="text-center text-secondary py-3">No new field visits match these filters.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <div class="card-footer small-label">GPS proximity and outlet-identification method are separate signals. Neither verifies a physical presence or a conversation. Collections shown are explicitly recorded amounts only; no outstanding balances are calculated.</div>
+</section>
+
+<section class="card">
+  <div class="card-header bg-white"><h2 class="h5 mb-0">Pending follow-ups</h2></div>
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th>Outlet</th><th>Agreed action</th><th>BDM / territory</th><th>Due</th><th>Status</th></tr></thead>
+    <tbody>{% for item in pending_follow_ups %}
+      <tr>
+        <td><a href="/outlets/{{ item.outlet_code }}?bdm_code={{ item.bdm_code }}">{{ item.outlet_name or item.outlet_code }}</a></td>
+        <td>{{ item.agreed_action }}</td><td>{{ item.bdm_name or item.bdm_code }} · {{ item.territory or "Unassigned" }}</td>
+        <td>{{ item.due_date or "No due date" }}</td><td><span class="badge text-bg-warning">{{ item.status or "pending" }}</span></td>
+      </tr>
+    {% else %}<tr><td colspan="5" class="text-center text-secondary py-3">No pending follow-ups match these filters.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+  const billingTrend = {{ billing_trend|tojson }};
+  const territoryCoverage = {{ territory_coverage|tojson }};
+  new Chart(document.getElementById("billing-chart"), {
+    type: "bar",
+    data: {
+      labels: billingTrend.map((point) => point.month),
+      datasets: [{
+        label: "Recorded billing value",
+        data: billingTrend.map((point) => point.value),
+        backgroundColor: "#1b7a78"
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+  });
+  new Chart(document.getElementById("coverage-chart"), {
+    type: "bar",
+    data: {
+      labels: territoryCoverage.map((item) => item.territory),
+      datasets: [
+        { label: "Assigned outlets", data: territoryCoverage.map((item) => item.outlet_count), backgroundColor: "#12304a" },
+        { label: "Historical visit logs (unverified)", data: territoryCoverage.map((item) => item.outlets_with_historical_visits), backgroundColor: "#e5a84b" }
+      ]
+    },
+    options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, scales: { x: { beginAtZero: true } } }
+  });
+</script>
+{% endblock %}
