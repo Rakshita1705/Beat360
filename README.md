@@ -4,7 +4,14 @@ A BDM-first field sales and outlet management MVP for an iPhone distributor in T
 
 ## Run the application
 
-**Live demo:** Add the Render URL after deployment and testing.
+## Live Demo
+
+[Access Beat360](https://beat360.onrender.com)
+
+The application is hosted on Render's free tier.
+The first request after inactivity may take longer.
+Newly recorded visits and follow-ups may be lost
+when the hosting instance restarts or redeploys.
 
 ### Docker (one command)
 
