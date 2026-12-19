@@ -6,7 +6,7 @@ A BDM-first field sales and outlet management MVP for an iPhone distributor in T
 
 ## Live Demo
 
-[Access Beat360](https://beat360.onrender.com)
+[Click here to access Beat360](https://beat360.onrender.com)
 
 The application is hosted on Render's free tier.
 The first request after inactivity may take longer.
